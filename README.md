@@ -1,6 +1,6 @@
-# Urvi AI Receptionist — Urvara Fertility Centre, Lucknow
+# Vedika AI Receptionist — Vereda Fertility Centre, Lucknow
 
-Hinglish AI voice receptionist for **Urvara Fertility Centre** (Dr. Richa Singh), Gomti Nagar & Aliganj, Lucknow.
+Hinglish AI voice receptionist for **Vereda Fertility Centre** (Dr. Richa Singh), Gomti Nagar & Aliganj, Lucknow.
 
 **Stack:** FreJun Teler (telephony) → Deepgram Nova-3 (STT) → OpenAI GPT-4o-mini (LLM) → Sarvam Bulbul-v3 (TTS) · FastAPI bridge
 
@@ -59,8 +59,8 @@ Every payload includes a `call` object:
 ```json
 {
   "event": "call.completed",
-  "source": "urvi_ai_agent",
-  "clinic": "urvara_fertility_centre_lucknow",
+  "source": "vereda_ai_agent",
+  "clinic": "vereda_fertility_centre_lucknow",
   "sent_at": 1760000000.0,
   "call": {
     "call_id": "…", "direction": "inbound",
