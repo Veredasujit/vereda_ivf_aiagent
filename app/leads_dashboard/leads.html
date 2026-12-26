@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Leads</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme:dark;
+    --bg:#181019; --surface:#221923; --raised:#2b202c; --line:rgba(255,255,255,.1);
+    --text:#f6eef1; --muted:#b5a6af; --rose:#f0a0af; --gold:#e9b08c;
+    --sage:#93cdaa; --amber:#e7c07a; --red:#ff9b8f;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font:14px/1.5 'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 24px 60px}
+  button,input{font:inherit;color:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:24px}
+  h1{font:600 34px/1.1 'Fraunces',Georgia,serif}
+  #clinic{color:var(--gold);font-weight:500;margin-bottom:4px}
+  #status{color:var(--muted);font-size:13px}
+  #status.bad{color:var(--red)}
+
+  .notice{background:rgba(231,192,122,.12);border:1px solid rgba(231,192,122,.35);color:var(--amber);
+    border-radius:10px;padding:10px 14px;margin-bottom:16px}
+
+  .bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap}
+  .filters button{background:none;border:1px solid var(--line);border-radius:999px;padding:7px 14px;color:var(--muted)}
+  .filters button:hover{color:var(--text)}
+  .filters button[aria-pressed=true]{background:var(--rose);border-color:var(--rose);color:#2a1119;font-weight:600}
+  .filters b{font-weight:600;margin-left:4px;font-variant-numeric:tabular-nums}
+  #search{flex:1 1 220px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:7px 16px}
+  #search::placeholder{color:var(--muted)}
+
+  .list{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .grid{display:grid;grid-template-columns:1.5fr 1.35fr 1.35fr 1.35fr 1.1fr;gap:16px;align-items:center}
+  .head{padding:10px 18px;color:var(--muted);font-size:12.5px;border-bottom:1px solid var(--line)}
+  details+details{border-top:1px solid var(--line)}
+  summary{padding:13px 18px;cursor:pointer;list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary:hover,details[open]>summary{background:var(--raised)}
+  .grid>*{min-width:0;overflow-wrap:anywhere}
+  .main{font-weight:600}
+  .sub{color:var(--muted);font-size:13px}
+  a{color:var(--text);text-decoration-color:var(--muted);text-underline-offset:3px}
+  .type-escalate_to_human{color:var(--red)}
+  .wa::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:7px}
+  .wa.sent{color:var(--sage)} .wa.failed{color:var(--red)} .wa.pending{color:var(--amber)} .wa.none{color:var(--muted)}
+
+  .more{padding:16px 18px 20px;background:var(--raised);display:grid;grid-template-columns:1fr 1fr;gap:24px}
+  .more h2{font-size:13px;font-weight:600;color:var(--gold);margin-bottom:8px}
+  dl{display:grid;grid-template-columns:130px 1fr;gap:5px 12px}
+  dt{color:var(--muted)} dd{overflow-wrap:anywhere}
+  .msg{margin-bottom:10px}
+  .err{color:var(--muted);font-size:12.5px;overflow-wrap:anywhere}
+  .resend{margin-top:4px;background:var(--rose);color:#2a1119;font-weight:600;border:0;border-radius:999px;padding:8px 16px}
+  .resend:disabled{opacity:.6;cursor:default}
+  .empty{padding:56px 20px;text-align:center;color:var(--muted)}
+
+  @media (max-width:760px){
+    .wrap{padding:22px 14px 40px}
+    .head{display:none}
+    .grid{grid-template-columns:1fr 1fr;gap:8px 14px}
+    .more{grid-template-columns:1fr}
+    dl{grid-template-columns:110px 1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><p id="clinic"></p><h1>Leads</h1></div>
+    <p id="status" role="status">Loading…</p>
+  </header>
+  <p class="notice" id="notice" hidden></p>
+  <div class="bar">
+    <div class="filters" id="filters"></div>
+    <input id="search" type="search" placeholder="Search name, phone, city, concern" aria-label="Search leads">
+  </div>
+  <div class="list">
+    <div class="grid head"><span>Name</span><span>Phone</span><span>Request</span><span>Preferred time</span><span>WhatsApp</span></div>
+    <div id="rows"></div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const TYPES = {
+  book_appointment: 'Appointment',
+  register_patient_inquiry: 'Inquiry',
+  schedule_callback: 'Callback',
+  international_patient_inquiry: 'International inquiry',
+  escalate_to_human: 'Urgent: wants a human',
+};
+const FILTERS = [
+  ['all', 'All', () => true],
+  ['today', 'Today', l => day(l.created_at) === day(Date.now() / 1000)],
+  ['appointment', 'Appointments', l => l.lead_type === 'book_appointment'],
+  ['callback', 'Callbacks', l => l.lead_type === 'schedule_callback'],
+  ['inquiry', 'Inquiries', l => l.lead_type.endsWith('_inquiry')],
+  ['urgent', 'Urgent', l => l.lead_type === 'escalate_to_human'],
+  ['failed', 'WhatsApp failed', l => waState(l) === 'failed'],
+];
+const WA_TEXT = {sent: 'Sent', failed: 'Failed', pending: 'Waiting to send', none: 'Not sent'};
+
+let data = {leads: [], total: 0}, filter = 'all', lastJson = '';
+const open = new Set();
+
+const IST = {timeZone: 'Asia/Kolkata'};
+const day = t => new Date(t * 1000).toLocaleDateString('en-IN', IST);
+const when = t => new Date(t * 1000).toLocaleString('en-IN',
+  {...IST, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit'});
+
+function waState(lead){
+  const s = lead.messages.map(m => m.status);
+  return s.includes('failed') ? 'failed' : s.includes('pending') ? 'pending' : s.length ? 'sent' : 'none';
+}
+function label(key){
+  const t = key.replaceAll('_', ' ');
+  return t[0].toUpperCase() + t.slice(1);
+}
+
+/* Caller data is only ever added as text, never as HTML. */
+function el(tag, cls, ...kids){
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  n.append(...kids.filter(k => k !== null && k !== undefined && k !== ''));
+  return n;
+}
+function phone(value){
+  let d = String(value || '').replace(/\D/g, '');
+  if (d.length === 11 && d[0] === '0') d = d.slice(1);
+  if (d.length === 10) d = '91' + d;
+  if (d.length < 11) return el('span', '', value === 'browser-test' ? 'Browser test' : value || 'Unknown');
+  const a = el('a', '', d.length === 12 && d.startsWith('91') ? `+91 ${d.slice(2, 7)} ${d.slice(7)}` : '+' + d);
+  a.href = 'tel:+' + d;
+  return a;
+}
+
+function row(lead){
+  const d = lead.details, state = waState(lead);
+  const box = el('details');
+  box.open = open.has(lead.id);
+  box.addEventListener('toggle', () => open[box.open ? 'add' : 'delete'](lead.id));
+
+  const slot = [d.preferred_date, d.preferred_time].filter(Boolean).join(', ');
+  box.append(el('summary', 'grid',
+    el('div', '', el('div', 'main', lead.name || 'Name not given'), el('div', 'sub', lead.city || d.country)),
+    el('div', '', phone(lead.phone), el('div', 'sub', when(lead.created_at))),
+    el('div', '', el('div', 'type-' + lead.lead_type, TYPES[lead.lead_type] || label(lead.lead_type)),
+      el('div', 'sub', d.concern || d.treatment_interest || d.reason)),
+    el('div', slot ? '' : 'sub', slot || 'Not given'),
+    el('div', 'wa ' + state, WA_TEXT[state])));
+
+  const dl = el('dl');
+  const add = (k, v) => dl.append(el('dt', '', k), el('dd', '', v));
+  for (const [k, v] of Object.entries(d)){
+    if (['name', 'caller_name', 'phone', 'caller_phone'].includes(k)) continue;
+    add(label(k), v === true ? 'Yes' : v === false ? 'No' : String(v));
+  }
+  if (lead.caller_number !== lead.phone) add('Called from', phone(lead.caller_number));
+  if (lead.updated_at - lead.created_at > 1) add('Updated', when(lead.updated_at));
+  add('Call ID', lead.call_id);
+
+  const wa = el('div', '', el('h2', '', 'WhatsApp messages'));
+  if (!lead.messages.length) wa.append(el('p', 'sub', 'No message was sent for this lead.'));
+  for (const m of lead.messages){
+    wa.append(el('div', 'msg',
+      el('div', '', (m.audience === 'caller' ? 'Patient ' : 'Staff ') + '+' + m.to_number + '  ', el('span', 'wa ' + m.status, WA_TEXT[m.status] || m.status)),
+      el('div', 'err', m.status === 'sent' ? when(m.sent_at) : m.last_error)));
+  }
+  if (state === 'failed'){
+    const b = el('button', 'resend', 'Send failed messages again');
+    b.type = 'button';
+    b.onclick = () => resend(lead.id, b);
+    wa.append(b);
+  }
+  box.append(el('div', 'more', el('div', '', el('h2', '', 'Details'), dl), wa));
+  return box;
+}
+
+function render(){
+  $('filters').replaceChildren(...FILTERS.map(([id, name, test]) => {
+    const b = el('button', '', name, ' ', el('b', '', String(data.leads.filter(test).length)));
+    b.type = 'button';
+    b.dataset.id = id;
+    b.setAttribute('aria-pressed', id === filter);
+    b.onclick = () => { filter = id; render(); $('filters').querySelector(`[data-id=${id}]`).focus(); };
+    return b;
+  }));
+
+  const q = $('search').value.trim().toLowerCase(), qDigits = q.replace(/\D/g, '');
+  const test = FILTERS.find(f => f[0] === filter)[2];
+  const hits = data.leads.filter(l => test(l) && (!q ||
+    [l.name, l.phone, l.city, ...Object.values(l.details)].join(' ').toLowerCase().includes(q) ||
+    (qDigits.length > 3 && String(l.phone).replace(/\D/g, '').includes(qDigits))));
+
+  $('rows').replaceChildren(...(hits.length ? hits.map(row) : [el('p', 'empty', data.leads.length
+    ? 'No leads match this filter or search.'
+    : 'No leads yet. They appear here when a caller gives their details.')]));
+}
+
+async function load(){
+  try {
+    const r = await fetch('/leads/data');
+    if (!r.ok) throw new Error(r.status === 401 ? 'Login expired. Reload the page.' : 'Server error ' + r.status);
+    const text = await r.text();
+    if (text !== lastJson){
+      lastJson = text;
+      data = JSON.parse(text);
+      $('clinic').textContent = data.clinic;
+      document.title = `Leads (${data.total}) · ${data.clinic}`;
+      const notes = [];
+      if (!data.whatsapp_on) notes.push('WhatsApp alerts are off. Leads are still being saved.');
+      if (data.total > data.leads.length) notes.push(`Showing the newest ${data.leads.length} of ${data.total} leads.`);
+      $('notice').textContent = notes.join(' ');
+      $('notice').hidden = !notes.length;
+      render();
+    }
+    $('status').className = '';
+    $('status').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', IST);
+  } catch (e) {
+    $('status').className = 'bad';
+    $('status').textContent = e instanceof TypeError ? 'Cannot reach the server. Retrying…' : e.message;
+  }
+}
+
+async function resend(id, button){
+  button.disabled = true;
+  button.textContent = 'Sending…';
+  try {
+    const r = await fetch(`/leads/${id}/resend`, {method: 'POST', headers: {'X-Leads-Page': '1'}});
+    if (!r.ok) throw new Error((await r.json()).detail || 'Error ' + r.status);
+    await load();
+    setTimeout(load, 5000);
+  } catch (e) {
+    button.disabled = false;
+    button.textContent = 'Could not send, try again';
+    $('status').className = 'bad';
+    $('status').textContent = e.message;
+  }
+}
+
+$('search').addEventListener('input', render);
+load();
+setInterval(() => { if (!document.hidden) load(); }, 10000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
