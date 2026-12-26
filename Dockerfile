@@ -23,7 +23,7 @@ RUN useradd -m -u 1000 urvi && mkdir -p /app/data && chown -R urvi:urvi /app
 USER urvi
 
 # ── Port ─────────────────────────────────────────────────────────────────────
-EXPOSE 8089
+EXPOSE 8889
 
 # ── Start ────────────────────────────────────────────────────────────────────
 CMD ["python", "run.py"]
